@@ -463,19 +463,21 @@ scalar_unary_expression
       }
     }
 
+// These three rules parse their left operand once and then look for the operator.
+// Trying `operand operator ...` first and `operand` second would parse nested
+// parentheses many times over.
 scalar_conditional_expression
-  = test:(scalar_binary_or_expression) _ "?" _
-    consequent:(scalar_conditional_expression) _ ":" _
-    alternate:(scalar_conditional_expression)
+  = test:(scalar_binary_or_expression)
+    branches:(
+      _ "?" _ consequent:(scalar_conditional_expression)
+      _ ":" _ alternate:(scalar_conditional_expression)
+      { return { consequent, alternate } }
+    )?
     {
-      return {
-        type: 'scalar_conditional_expression',
-        test,
-        consequent,
-        alternate
-      }
+      return branches
+        ? { type: 'scalar_conditional_expression', test, ...branches }
+        : test
     }
-  / scalar_binary_or_expression
 
 scalar_binary_or_expression
   = head:(scalar_binary_and_expression)
@@ -498,27 +500,22 @@ scalar_binary_relational_expression
     { return buildBinaryExpression(head, tail) }
 
 scalar_in_expression
-  = value:scalar_between_expression _ in _ "(" _ list:scalar_expression_list _")"
-    {
-      return {
-        type: 'scalar_in_expression',
-        value,
-        list
-      }
-    }
-  / scalar_between_expression
+  = value:scalar_between_expression
+    list:(_ in _ "(" _ v:scalar_expression_list _ ")" { return v })?
+    { return list ? { type: 'scalar_in_expression', value, list } : value }
 
 scalar_between_expression
-  = value:scalar_binary_bitwise_or_expression _ between _ begin:scalar_binary_bitwise_or_expression _ and _ end:scalar_binary_bitwise_or_expression
+  = value:scalar_binary_bitwise_or_expression
+    range:(
+      _ between _ begin:scalar_binary_bitwise_or_expression
+      _ and _ end:scalar_binary_bitwise_or_expression
+      { return { begin, end } }
+    )?
     {
-      return {
-        type: 'scalar_between_expression',
-        value,
-        begin,
-        end
-      }
+      return range
+        ? { type: 'scalar_between_expression', value, ...range }
+        : value
     }
-  / scalar_binary_bitwise_or_expression
 
 scalar_binary_bitwise_or_expression
   = head:(scalar_binary_bitwise_xor_expression)

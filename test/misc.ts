@@ -1,3 +1,5 @@
+import * as assert from "assert";
+import query from "../lib";
 import testQuery from "./utils/test-query";
 
 export const root = testQuery(
@@ -821,4 +823,33 @@ export const DoNotfilterUndefinedMultipleOrderBy = testQuery(
     { id: "id1", sortKey1: "a", sortKey2: "a" },
     { id: "id2", sortKey1: "b" }
   ]
+);
+
+export const nestedParentheses = () => {
+  const depth = 7;
+  const filter = `${"(".repeat(depth)}c.a = 1${")".repeat(depth)}`;
+
+  const start = Date.now();
+  const q = query(`SELECT * FROM c WHERE ${filter}`);
+  assert.ok(Date.now() - start < 1000, "parsing took too long");
+
+  const { result } = q.exec([{ id: "x", a: 1 }, { id: "y", a: 2 }]);
+  assert.deepStrictEqual(result, [{ id: "x", a: 1 }]);
+};
+
+export const operatorsInsideParentheses = testQuery(
+  [{ id: "x", a: 1 }, { id: "y", a: 5 }, { id: "z", a: 9 }],
+  {
+    query: `
+      SELECT VALUE c.id FROM c
+      WHERE ((c.a BETWEEN 1 AND 5) AND ((c.a IN (5, 9)) ? (true) : (false)))
+    `
+  },
+  ["y"]
+);
+
+export const inWithEmptyList = testQuery(
+  [{ id: "x", a: 1 }],
+  { query: "SELECT * FROM c WHERE c.a IN ()" },
+  []
 );

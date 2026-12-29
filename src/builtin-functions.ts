@@ -1,12 +1,5 @@
-import {
-  booleanDisjoint,
-  centroid,
-  feature,
-  distance,
-  booleanWithin,
-  // eslint-disable-next-line no-unused-vars
-  Feature
-} from "@turf/turf";
+// eslint-disable-next-line no-unused-vars
+import { Feature } from "@turf/turf";
 
 // @ts-ignore
 import { SyntaxError } from "./parser"; // eslint-disable-line import/no-unresolved
@@ -299,7 +292,12 @@ export const UPPER = def("UPPER", ["string"], (v: string) => v.toUpperCase());
 
 // Spatial functions
 
-const spatialBinaryOp = (name: string, f: Function) => {
+type Turf = typeof import("@turf/turf");
+
+const spatialBinaryOp = (
+  name: string,
+  f: (turf: Turf, a: Feature, b: Feature) => any
+) => {
   return def(name, ["any", "any"], (a: string | object, b: string | object) => {
     const t1 = typeOf(a);
     if (t1 === "undefined") {
@@ -314,31 +312,33 @@ const spatialBinaryOp = (name: string, f: Function) => {
     }
     const bObj = t1 === "object" ? b : JSON.parse(b as string);
 
-    const aFeat = feature(aObj);
-    const bFeat = feature(bObj);
+    // Turf is slow to load, and most queries don't need it.
+    // eslint-disable-next-line global-require
+    const turf: Turf = require("@turf/turf");
+    const aFeat = turf.feature(aObj);
+    const bFeat = turf.feature(bObj);
 
-    return f(aFeat, bFeat);
+    return f(turf, aFeat, bFeat);
   });
 };
 
-export const ST_DISTANCE = spatialBinaryOp(
-  "ST_DISTANCE",
-  (a: Feature, b: Feature) => {
-    // Turf can only handle point distances - take the centroid
-    // as a workaround.
-    const pa = centroid(a);
-    const pb = centroid(b);
+export const ST_DISTANCE = spatialBinaryOp("ST_DISTANCE", (turf, a, b) => {
+  // Turf can only handle point distances - take the centroid
+  // as a workaround.
+  const pa = turf.centroid(a);
+  const pb = turf.centroid(b);
 
-    // Convert kilometers to meters.
-    return distance(pa.geometry.coordinates, pb.geometry.coordinates) * 1000;
-  }
+  // Convert kilometers to meters.
+  return turf.distance(pa.geometry.coordinates, pb.geometry.coordinates) * 1000;
+});
+
+export const ST_WITHIN = spatialBinaryOp("ST_WITHIN", (turf, a, b) =>
+  turf.booleanWithin(a, b)
 );
-
-export const ST_WITHIN = spatialBinaryOp("ST_WITHIN", booleanWithin);
 
 export const ST_INTERSECTS = spatialBinaryOp(
   "ST_INTERSECTS",
-  (a: Feature, b: Feature) => !booleanDisjoint(a, b)
+  (turf, a, b) => !turf.booleanDisjoint(a, b)
 );
 
 export const REGEXMATCH = def(

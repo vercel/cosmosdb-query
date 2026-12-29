@@ -1,5 +1,4 @@
 /* eslint-disable no-underscore-dangle */
-import generate from "@babel/generator";
 import containsPartitionKeys from "./contains-partition-keys";
 import execute from "./executor";
 import { parse, SyntaxError } from "./parser"; // eslint-disable-line import/no-unresolved
@@ -24,6 +23,10 @@ class Query {
   get code() {
     if (!this._code) {
       const jsAst = transform(this.ast);
+      // Babel is slow to load, and only running a query needs it.
+      const {
+        default: generate
+      }: typeof import("@babel/generator") = require("@babel/generator"); // eslint-disable-line global-require
       const { code } = generate(jsAst);
       this._code = code;
     }

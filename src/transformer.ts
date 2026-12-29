@@ -1,4 +1,3 @@
-import traverse from "@babel/traverse";
 import * as aggregateFunctions from "./aggregate-functions";
 // @ts-ignore
 import { SyntaxError } from "./parser"; // eslint-disable-line import/no-unresolved
@@ -280,19 +279,12 @@ const definitions: { [key: string]: Function } = {
           : aliasNode || { type: "Identifier", name: `$${i}` };
 
         if (!ctx.document) {
-          if (exp.type !== "MemberExpression") {
-            ctx.document = exp;
-          } else {
-            traverse({ type: "Program", body: [exp] } as any, {
-              MemberExpression(path: any) {
-                const { object: o } = path.node;
-                if (o.type === "Identifier") {
-                  ctx.document = o;
-                  path.stop();
-                }
-              }
-            });
+          // `FROM c.a.b` reads from the document `c`.
+          let root = exp;
+          while (root.type === "MemberExpression") {
+            root = root.object;
           }
+          ctx.document = root;
         }
 
         const { document } = ctx;

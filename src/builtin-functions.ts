@@ -126,8 +126,9 @@ export const CONCAT = def(
 
 export const CONTAINS = def(
   "CONTAINS",
-  ["string", "string"],
-  (a: string, b: string) => a.includes(b)
+  ["string", "string", { type: "boolean", optional: true }],
+  (a: string, b: string, ignoreCase?: boolean) =>
+    ignoreCase ? a.toLowerCase().includes(b.toLowerCase()) : a.includes(b)
 );
 
 export const COS = def("COS", ["number"], (v: number) => Math.cos(v));

@@ -286,6 +286,22 @@ export const CONTAINS = test(
   [{ $1: true, $2: false }]
 );
 
+export const CONTAINS_ignoreCase = test(
+  `
+    SELECT
+      CONTAINS("aBc", "AB", true),
+      CONTAINS("abc", "D", true),
+      CONTAINS("abc", "AB", false),
+      CONTAINS("abc", "AB")
+  `,
+  [{ $1: true, $2: false, $3: false, $4: false }]
+);
+
+export const CONTAINS_ignoreCaseNotBoolean = test(
+  'SELECT CONTAINS("abc", "ab", "true")',
+  [{}]
+);
+
 export const ENDSWITH = test(
   'SELECT ENDSWITH("abc", "b"), ENDSWITH("abc", "bc")',
   [{ $1: false, $2: true }]
